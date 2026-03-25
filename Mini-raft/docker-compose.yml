@@ -1,0 +1,41 @@
+version: "3.8"
+
+services:
+  gateway:
+    build: ./gateway
+    ports:
+      - "4000:4000"
+    depends_on:
+      - replica1
+      - replica2
+      - replica3
+
+  replica1:
+    build: ./replica-core
+    container_name: replica1
+    environment:
+      - NODE_ID=1
+      - PORT=5001
+      - PEERS=http://replica1:5001,http://replica2:5002,http://replica3:5003
+    ports:
+      - "5001:5001"
+
+  replica2:
+    build: ./replica-core
+    container_name: replica2
+    environment:
+      - NODE_ID=2
+      - PORT=5002
+      - PEERS=http://replica1:5001,http://replica2:5002,http://replica3:5003
+    ports:
+      - "5002:5002"
+
+  replica3:
+    build: ./replica-core
+    container_name: replica3
+    environment:
+      - NODE_ID=3
+      - PORT=5003
+      - PEERS=http://replica1:5001,http://replica2:5002,http://replica3:5003
+    ports:
+      - "5003:5003"

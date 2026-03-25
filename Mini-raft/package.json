@@ -8,11 +8,14 @@
   "keywords": [],
   "author": "",
   "license": "ISC",
-  "description": "",
+  "description": "welcome",
   "dependencies": {
     "axios": "^1.13.6",
     "body-parser": "^2.2.2",
     "dotenv": "^17.3.1",
     "express": "^5.2.1"
+  },
+  "directories": {
+    "doc": "docs"
   }
 }
