@@ -1,0 +1,65 @@
+body,
+html {
+	margin: 0;
+	padding: 0;
+	width: 100vw;
+	height: 100vh;
+	overflow: hidden;
+	font-family: system-ui, -apple-system, sans-serif;
+	background-color: #f8fafc;
+}
+
+#drawingBoard {
+	display: block;
+	width: 100vw;
+	height: 100vh;
+	cursor: crosshair;
+}
+
+.toolbar {
+	position: absolute;
+	top: 15px;
+	left: 50%;
+	transform: translateX(-50%);
+	background: white;
+	padding: 10px 20px;
+	border-radius: 12px;
+	box-shadow: 0 4px 15px rgba(0, 0, 0, 0.1);
+	display: flex;
+	gap: 20px;
+	align-items: center;
+	z-index: 10;
+}
+
+.tool-group {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+label {
+	font-weight: 500;
+	font-size: 14px;
+	color: #334155;
+}
+
+input[type="color"] {
+	width: 30px;
+	height: 30px;
+	border: none;
+	border-radius: 5px;
+	cursor: pointer;
+}
+
+.status-indicator {
+	font-size: 14px;
+	font-weight: 600;
+	color: #334155;
+	margin-left: 10px;
+	padding-left: 20px;
+	border-left: 1px solid #e2e8f0;
+}
+
+#syncStatus {
+	color: #2563eb;
+}
