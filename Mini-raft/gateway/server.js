@@ -3,35 +3,34 @@ const http = require('http');
 const WebSocket = require('ws');
 const axios = require('axios');
 const path = require('path');
+const bodyParser = require("body-parser");
+
+const { getLeader } = require("./leaderDiscovery");
+const { broadcastToClients } = require("./clientManager");
 
 const app = express();
 const server = http.createServer(app);
 const wss = new WebSocket.Server({ server });
 
-const PORT = process.env.PORT || 3000;
-const REPLICAS = process.env.TEST_MODE ? [
-	'http://localhost:3001',
-	'http://localhost:3002',
-	'http://localhost:3003'
-] : [
-	'http://replica1:3001',
-	'http://replica2:3002',
-	'http://replica3:3003'
+const PORT = process.env.PORT || 4000;
+const REPLICAS = [
+	'http://replica1:5001',
+	'http://replica2:5002',
+	'http://replica3:5003'
 ];
 
-app.use(express.json());
+app.use(bodyParser.json());
 app.use(express.static(path.join(__dirname, '../frontend')));
 
 let currentLeader = null;
-
 let pendingQueue = [];
 let isProcessing = false;
 const LEADER_TIMEOUT = 500;
 const MAX_RETRIES = 3;
 
-// WebSockets
+// WebSockets (Member 1 spec)
 wss.on('connection', (ws) => {
-	console.log('Client connected to Gateway');
+	console.log('Client connected to Gateway (WebSocket)');
 
 	ws.on('message', async (message) => {
 		try {
@@ -45,6 +44,17 @@ wss.on('connection', (ws) => {
 	});
 
 	ws.on('close', () => { console.log('Client disconnected'); });
+});
+
+// HTTP Stroke endpoint
+app.post("/stroke", async (req, res) => {
+	const stroke = req.body;
+	if (!stroke.id) stroke.id = "http-" + Date.now();
+
+	pendingQueue.push(stroke);
+	processQueue();
+
+	res.json({ status: "queued for forwarding to leader" });
 });
 
 // In-Flight Request Lock
@@ -83,7 +93,7 @@ async function sendToLeader(stroke) {
 	}
 }
 
-// Leader Discovery (Hybrid)
+// Leader Discovery (Hybrid + Integrating branch config)
 async function discoverLeader() {
 	console.log('Initiating Leader Discovery protocol...');
 	currentLeader = null;
@@ -92,16 +102,17 @@ async function discoverLeader() {
 	while (retries < MAX_RETRIES) {
 		for (const replicaUrl of REPLICAS) {
 			try {
-				const response = await axios.get(`${replicaUrl}/who-is-leader`, { timeout: LEADER_TIMEOUT });
-				if (response.data && response.data.leaderId) {
-					const id = response.data.leaderId;
-					currentLeader = process.env.TEST_MODE ? `http://localhost:300${id}` : `http://replica${id}:300${id}`;
+				const response = await axios.get(`${replicaUrl}/state`, { timeout: LEADER_TIMEOUT });
+
+				if (response.data && response.data.state && response.data.state.toLowerCase() === 'leader') {
+					currentLeader = replicaUrl;
 					console.log(`Discovery successful. New Leader is ${currentLeader}`);
 					return;
 				}
 
-				if (response.data && response.data.isLeader) {
-					currentLeader = replicaUrl;
+				if (response.data && response.data.leaderId) {
+					const id = response.data.leaderId;
+					currentLeader = process.env.TEST_MODE ? `http://localhost:500${id}` : `http://replica${id}:500${id}`;
 					console.log(`Discovery successful. New Leader is ${currentLeader}`);
 					return;
 				}
@@ -116,12 +127,18 @@ async function discoverLeader() {
 	console.log('CRITICAL ERROR: Cluster completely unaccessible!');
 }
 
-// Commit Broadcasting
+// Commit Broadcasting (Both HTTP clients and WebSockets)
 app.post('/broadcast', (req, res) => {
-	const payload = req.body;
+	const entry = req.body;
+	console.log("📡 Received broadcast from leader:", entry);
 
-	if (payload && payload.stroke) {
-		const dataString = JSON.stringify(payload);
+	try {
+		broadcastToClients(entry);
+	} catch (e) { }
+
+	if (entry && entry.stroke) {
+		entry.type = 'commit';
+		const dataString = JSON.stringify(entry);
 		wss.clients.forEach(client => {
 			if (client.readyState === WebSocket.OPEN) { client.send(dataString); }
 		});
