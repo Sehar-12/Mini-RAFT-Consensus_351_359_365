@@ -9,22 +9,19 @@ module.exports = (req, res) => {
     return res.json({ success: true });
   }
 
-  if (term > state.currentTerm) {
+  // ✅ FIX: Accept heartbeat if term >= currentTerm
+  if (term >= state.currentTerm) {
     state.currentTerm = term;
 
-    console.log(`[${process.env.NODE_ID}] Switching to FOLLOWER (leader: ${leaderId})`);
-
+    // ✅ Force follower (important!)
     state.state = "follower";
     state.leaderId = leaderId;
+    state.votedFor = null;
 
+    console.log(`[${process.env.NODE_ID}] 💓 Accepting leader ${leaderId}`);
+
+    // ✅ ALWAYS reset timer (critical fix)
     resetElectionTimer();
-  } else if (term === state.currentTerm) {
-    if (state.state === "follower") {
-      state.leaderId = leaderId;
-      resetElectionTimer();
-
-      console.log(`[${process.env.NODE_ID}] 💓 Heartbeat from ${leaderId}`);
-    }
   }
 
   res.json({ success: true });

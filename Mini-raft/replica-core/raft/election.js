@@ -1,4 +1,4 @@
-const axios = require("axios"); 
+const axios = require("axios");
 const state = require("./nodeState");
 
 if (!process.env.PEERS) {
@@ -8,7 +8,9 @@ if (!process.env.PEERS) {
 
 const peers = process.env.PEERS.split(",");
 const myId = process.env.NODE_ID;
-const myUrl = process.env.MY_URL;
+const PORT = process.env.PORT;
+
+/* ------------------- ELECTION TIMER ------------------- */
 
 function startElectionTimer() {
   clearTimeout(state.electionTimer);
@@ -24,6 +26,8 @@ function resetElectionTimer() {
   startElectionTimer();
 }
 
+/* ------------------- START ELECTION ------------------- */
+
 async function startElection() {
   // 🚨 Prevent election if already leader
   if (state.state === "leader") return;
@@ -31,12 +35,13 @@ async function startElection() {
   state.state = "candidate";
   state.currentTerm += 1;
   state.votedFor = myId;
-  state.votesReceived = 1;
+  state.votesReceived = 1; // self vote
 
   console.log(`\n[${myId}] 🗳️ Starting election (term ${state.currentTerm})`);
 
   const votePromises = peers.map(async (peer) => {
-    if (peer === myUrl) return;
+    // ✅ FIX: Properly skip self using PORT
+    if (peer.includes(`:${PORT}`)) return;
 
     console.log(`[${myId}] → Requesting vote from ${peer}`);
 
@@ -46,9 +51,11 @@ async function startElection() {
         candidateId: myId,
       });
 
-      // 🔥 CRITICAL FIX: Handle higher term
+      // 🔥 Handle higher term → step down
       if (res.data.term && res.data.term > state.currentTerm) {
-        console.log(`[${myId}] ⬇️ Found higher term ${res.data.term}, stepping down`);
+        console.log(
+          `[${myId}] ⬇️ Found higher term ${res.data.term}, stepping down`
+        );
 
         state.currentTerm = res.data.term;
         state.state = "follower";
@@ -71,18 +78,23 @@ async function startElection() {
 
   await Promise.all(votePromises);
 
-  // 🚨 If stepped down during voting, stop here
+  // 🚨 If stepped down during voting, stop election
   if (state.state !== "candidate") return;
 
   console.log(`[${myId}] Total votes: ${state.votesReceived}`);
 
-  if (state.votesReceived >= 2) {
+  // ✅ Majority logic (for 3 nodes → 2 votes needed)
+  const majority = Math.floor(peers.length / 2) + 1;
+
+  if (state.votesReceived >= majority) {
     becomeLeader();
   } else {
     console.log(`[${myId}] ❌ Not enough votes, retrying...`);
     startElectionTimer();
   }
 }
+
+/* ------------------- BECOME LEADER ------------------- */
 
 function becomeLeader() {
   state.state = "leader";
@@ -94,6 +106,8 @@ function becomeLeader() {
 }
 
 const { startHeartbeat } = require("./heartbeat");
+
+/* ------------------- EXPORTS ------------------- */
 
 module.exports = {
   startElectionTimer,
