@@ -1,5 +1,6 @@
 const axios = require("axios");
 const state = require("./nodeState");
+const logStore = require("../log/logStore");
 
 if (!process.env.PEERS) {
   console.error("❌ PEERS not defined in .env");
@@ -49,6 +50,7 @@ async function startElection() {
       const res = await axios.post(`${peer}/request-vote`, {
         term: state.currentTerm,
         candidateId: myId,
+        lastLogIndex: logStore.getLastIndex(),
       });
 
       // 🔥 Handle higher term → step down

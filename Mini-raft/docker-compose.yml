@@ -11,7 +11,7 @@ services:
       - replica1
       - replica2
       - replica3
-
+    
   replica1:
     build: ./replica-core
     container_name: replica1
@@ -21,7 +21,8 @@ services:
       - PEERS=http://replica1:5001,http://replica2:5002,http://replica3:5003
     ports:
       - "5001:5001"
-
+    volumes:
+      - ./replica-core:/app  
   replica2:
     build: ./replica-core
     container_name: replica2
@@ -31,7 +32,8 @@ services:
       - PEERS=http://replica1:5001,http://replica2:5002,http://replica3:5003
     ports:
       - "5002:5002"
-
+    volumes:
+      - ./replica-core:/app  
   replica3:
     build: ./replica-core
     container_name: replica3
@@ -41,3 +43,5 @@ services:
       - PEERS=http://replica1:5001,http://replica2:5002,http://replica3:5003
     ports:
       - "5003:5003"
+    volumes:
+      - ./replica-core:/app  

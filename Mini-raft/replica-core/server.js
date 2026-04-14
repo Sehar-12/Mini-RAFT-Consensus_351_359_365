@@ -29,7 +29,7 @@ app.post("/heartbeat", heartbeatRoute);
 
 // Your part
 app.post("/append-entries", appendEntriesRoute);
-app.post("/sync-log", syncLogRoute);
+app.use("/sync-log", syncLogRoute);
 
 /* ------------------- DEBUG ------------------- */
 
@@ -92,10 +92,26 @@ async function replicateToFollowers(entry) {
 app.post("/stroke", async (req, res) => {
   const stroke = req.body;
 
-  if (!isLeader()) {
+  if (!isLeader() || state.leaderId !== NODE_ID) {
     return res.status(403).json({ error: "Not leader" });
   }
+  const replicas = getOtherReplicas();
+let alive = 1;
 
+await Promise.all(
+  replicas.map(async (replica) => {
+    try {
+      await axios.get(`${replica}/state`, { timeout: 100 });
+      alive++;
+    } catch {}
+  })
+);
+
+const majority = Math.floor((replicas.length + 1) / 2) + 1;
+
+if (alive < majority) {
+  return res.status(503).json({ error: "No majority available" });
+}
   const entry = {
     index: logStore.getLastIndex() + 1,
     term: state.currentTerm,
@@ -130,11 +146,15 @@ app.post("/stroke", async (req, res) => {
 async function syncWithLeader() {
   if (!state.leaderId) return;
 
-  // Find leader URL dynamically
-  const leaderPort = 5000 + Number(state.leaderId);
-  const leaderUrl = peers.find(p => p.includes(`:${leaderPort}`));
+  // ✅ Correct leader URL detection
+  const leaderUrl = peers.find(p =>
+    p.includes(`replica${state.leaderId}`)
+  );
 
-  if (!leaderUrl) return;
+  if (!leaderUrl) {
+    console.log("❌ Leader URL not found");
+    return;
+  }
 
   try {
     const res = await axios.post(`${leaderUrl}/sync-log`, {
@@ -149,7 +169,7 @@ async function syncWithLeader() {
 
     console.log("🔄 Synced with leader");
   } catch (err) {
-    console.log("❌ Sync failed");
+    console.log("❌ Sync failed:", err.message);
   }
 }
 
@@ -165,7 +185,9 @@ app.listen(PORT, () => {
   }, 5000);
 
   // Sync after startup
-  setTimeout(() => {
+  setInterval(() => {
+    if (state.state === "follower" && state.leaderId) {
     syncWithLeader();
-  }, 8000);
+  }
+  }, 5000);
 });

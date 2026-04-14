@@ -149,4 +149,4 @@ app.post('/broadcast', (req, res) => {
 server.listen(PORT, () => {
 	console.log(`Gateway API & WebSockets running on port ${PORT}`);
 	discoverLeader();
-});
+},3000);
