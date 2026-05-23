@@ -16,7 +16,7 @@ const PORT = process.env.PORT;
 function startElectionTimer() {
   clearTimeout(state.electionTimer);
 
-  const timeout = Math.floor(Math.random() * 300) + 500;
+  const timeout = Math.floor(Math.random() * 300) + 500 + Math.random() * 100;
 
   state.electionTimer = setTimeout(() => {
     startElection();
@@ -52,7 +52,9 @@ async function startElection() {
         candidateId: myId,
         lastLogIndex: logStore.getLastIndex(),
       });
-
+      if (state.state !== "candidate") {
+         return;
+  }
       // 🔥 Handle higher term → step down
       if (res.data.term && res.data.term > state.currentTerm) {
         console.log(
@@ -99,6 +101,9 @@ async function startElection() {
 /* ------------------- BECOME LEADER ------------------- */
 
 function becomeLeader() {
+  // ✅ CRITICAL FIX
+  clearTimeout(state.electionTimer);
+
   state.state = "leader";
   state.leaderId = myId;
 

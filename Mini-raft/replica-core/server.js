@@ -180,9 +180,9 @@ app.listen(PORT, () => {
 
   // Start election timer (Member 2)
   setTimeout(() => {
-    console.log(`[${NODE_ID}] Starting election timer...`);
-    startElectionTimer();
-  }, 5000);
+  console.log(`[${NODE_ID}] Starting election timer...`);
+  startElectionTimer();
+}, 3000 + Math.random() * 2000);
 
   // Sync after startup
   setInterval(() => {

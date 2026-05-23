@@ -8,32 +8,36 @@ router.post("/append-entries", (req, res) => {
 
   console.log(`📩 AppendEntries from Leader ${leaderId}`);
 
-  // ❌ Reject stale leader
+  // ❌ Reject stale leader FIRST
   if (term < state.currentTerm) {
     return res.json({ success: false });
   }
 
-  // ✅ Accept leader
-  state.currentTerm = term;
-  state.state = "follower";
-  state.leaderId = leaderId;
+  // ✅ Accept leader & STEP DOWN
+  if (term >= state.currentTerm) {
+    if (state.state !== "follower") {
+      console.log(`[${process.env.NODE_ID}] ⬇️ Step down via AppendEntries`);
+    }
+
+    state.currentTerm = term;
+    state.state = "follower";
+    state.leaderId = leaderId;
+    state.votedFor = null;
+  }
 
   const log = logStore.getLog();
 
-  // ✅ Simple consistency check
   entries.forEach(entry => {
     const existing = log[entry.index];
 
     if (!existing) {
       logStore.appendEntry(entry);
     } else if (existing.term !== entry.term) {
-      // 🔥 overwrite conflicting entries
       log.splice(entry.index);
       logStore.appendEntry(entry);
     }
   });
 
-  // ✅ Safe commit update
   if (leaderCommit !== undefined) {
     const safeCommit = Math.min(leaderCommit, logStore.getLastIndex());
     logStore.setCommitIndex(safeCommit);
@@ -41,5 +45,4 @@ router.post("/append-entries", (req, res) => {
 
   res.json({ success: true });
 });
-
 module.exports = router;

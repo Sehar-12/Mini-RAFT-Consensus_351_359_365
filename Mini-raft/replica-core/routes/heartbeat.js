@@ -4,24 +4,25 @@ const { resetElectionTimer } = require("../raft/election");
 module.exports = (req, res) => {
   const { term, leaderId } = req.body;
 
-  // Ignore own heartbeat
+  // Ignore self
   if (leaderId === process.env.NODE_ID) {
     return res.json({ success: true });
   }
 
-  // ✅ FIX: Accept heartbeat if term >= currentTerm
+  // 🔥 STRICT RULE: higher OR equal term from another leader → step down
   if (term >= state.currentTerm) {
     state.currentTerm = term;
 
-    // ✅ Force follower (important!)
+    // 🚨 FORCE step down (even if candidate)
+    if (state.state !== "follower") {
+      console.log(`[${process.env.NODE_ID}] ⬇️ Stepping down to follower (leader ${leaderId})`);
+    }
+
     state.state = "follower";
     state.leaderId = leaderId;
     state.votedFor = null;
 
-    console.log(`[${process.env.NODE_ID}] 💓 Accepting leader ${leaderId}`);
-
-    // ✅ ALWAYS reset timer (critical fix)
-    resetElectionTimer();
+    resetElectionTimer(); // ✅ critical
   }
 
   res.json({ success: true });
